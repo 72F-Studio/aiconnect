@@ -12,10 +12,11 @@ import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { AiConnect } from '@tensorpass/aiconnect';
+import { INTERRUPTED_RESULT } from './interruptedCalls.ts';
 import { builtInModuleMessages } from './moduleMessages.ts';
 import type { PartsProviderProps } from './parts.ts';
 import type { Locale } from './pickerMessages.ts';
-import type { ChatTurn } from './useAiChat.ts';
+import type { ChatTurn, ToolActivity } from './useAiChat.ts';
 
 const loaded: string[] = [];
 
@@ -135,6 +136,22 @@ test('a tool still working when the visitor stopped the answer shows as stopped,
     locale: 'en', children: createElement(parts.ToolActivityList, { tools: turn.tools }),
   }));
   assert.ok(hostList.includes('data-status="running"'), hostList);
+});
+
+test('an approved call whose answer was lost says it may have gone through, where it said Failed', () => {
+  const call = { id: 'c1', name: 'place_order', arguments: { title: 'Piranesi' } };
+  const draw = (tool: ToolActivity, locale: Locale = 'en') => renderToStaticMarkup(createElement(parts.PartsProvider, {
+    locale, children: createElement(parts.ToolActivityList, { tools: [tool], live: false }),
+  }));
+  const approval = { status: 'approved' } as const;
+  const lost: ToolActivity = { call, result: INTERRUPTED_RESULT, outcome: 'unknown', approval };
+  assert.match(draw(lost), /data-status="unknown".*<span class="aic-tool-unknown">May have gone through<\/span>/);
+  assert.doesNotMatch(draw(lost), /Failed/);
+  assert.match(draw({ ...lost, result: null }), /May have gone through/);
+  assert.match(draw(lost, 'ar'), /ربما تم التنفيذ/);
+  assert.match(draw({ ...lost, approval: undefined }), /<span class="aic-tool-unknown">No answer<\/span>/);
+  assert.match(draw({ ...lost, approval: undefined, result: null }), /data-status="stopped"/);
+  assert.match(draw({ ...lost, result: 'Tool error: out of stock', outcome: 'failed' }), />Failed</);
 });
 
 test('a divider in the answer is drawn as a line, with the caret after it while the answer streams', () => {

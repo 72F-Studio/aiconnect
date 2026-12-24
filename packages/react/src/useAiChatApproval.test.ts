@@ -10,7 +10,8 @@ import { test } from 'node:test';
 import type { ChatMessage, ChatRequest, ChatResponse, ProviderSession, ToolSource } from '@tensorpass/aiconnect';
 import { APPROVAL_INSTRUCTIONS } from '@tensorpass/aiconnect/approval';
 import type { ApprovalSetting } from '@tensorpass/aiconnect/approval';
-import { keptConversation, storedText } from './savedConversation.ts';
+import { INTERRUPTED_RESULT } from './interruptedCalls.ts';
+import { keptConversation, readConversation, storedText, writeConversation } from './savedConversation.ts';
 import type { SavedConversation } from './savedConversation.ts';
 import type { ChatTurn } from './useAiChat.ts';
 import { answer, cells, connect, useAiChat } from './chatHook.testing.ts';
@@ -267,4 +268,58 @@ test('Allow anyway after a Stop while the next call waited gives the model the q
   assert.deepEqual(read.map(({ role }) => role), ['system', 'user', 'assistant', 'tool', 'assistant', 'tool']);
   assert.equal(read[1].content, 'Order Piranesi');
   assert.deepEqual(read[2].role === 'assistant' && read[2].toolCalls?.map(({ id }) => id), ['o1']);
+});
+
+// The shop's chat, whose approved order runs as `callTool` says.
+function useOrdering(callTool: ToolSource['callTool']) {
+  return useChatWith(orderSession([]).session, { ...shop().tools, callTool }, 'ask');
+}
+
+test('an order keeps what happened to it, and one whose answer was lost is unknown and no failure', async () => {
+  const outcomeOf = async (send: Promise<void>) => {
+    (await card()).decide?.('approve');
+    await send;
+    return turns()[0].tools[0].outcome;
+  };
+  assert.equal(await outcomeOf(useOrdering(async () => 'order 42 placed').send('Order Piranesi')), 'done');
+  const soldOut = useOrdering(async () => { throw new Error('out of stock'); });
+  assert.equal(await outcomeOf(soldOut.send('Order Piranesi')), 'failed');
+  // What McpToolSource gives a call its server left without an answer for 60 seconds.
+  assert.equal(await outcomeOf(useOrdering(async () => INTERRUPTED_RESULT).send('Order Piranesi')), 'unknown');
+});
+
+test('an order stopped while it ran is unknown, and one declined or stopped at its card never ran', async () => {
+  const running = useOrdering((_name, _args, options) => new Promise((_resolve, reject) => {
+    options?.signal?.addEventListener('abort', () => reject(options.signal!.reason));
+  }));
+  const sent = running.send('Order Piranesi');
+  (await card()).decide?.('approve');
+  await until(() => turns()[0].tools[0].outcome === 'running');
+  running.stop();
+  await sent;
+  assert.equal(turns()[0].tools[0].outcome, 'unknown');
+
+  const declining = useOrdering(async () => 'order 42 placed').send('Order Piranesi');
+  (await card()).decide?.('decline');
+  await declining;
+  assert.equal(turns()[0].tools[0].outcome, 'notRun');
+
+  const waiting = useOrdering(async () => 'order 42 placed');
+  const asked = waiting.send('Order Piranesi');
+  await card();
+  waiting.stop();
+  await asked;
+  assert.equal(turns()[0].tools[0].outcome, 'notRun');
+});
+
+test('an order the page left while it ran reads back as unknown on the next page', () => {
+  const kept = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value),
+    removeItem: (key: string) => kept.delete(key),
+  } as unknown as Storage;
+  const turn: ChatTurn = { question: 'Order Piranesi', answer: '', stopped: true,
+    tools: [{ call: ORDER, result: null, outcome: 'running' }] };
+  writeConversation('shop', { turns: [turn], exchanges: [[]], open: false, account: null }, storage);
+  assert.equal(readConversation('shop', storage)?.turns[0].tools[0].outcome, 'unknown');
 });

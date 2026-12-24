@@ -45,6 +45,7 @@ import type { ChatMessage, ConnectionState, WebAccountId } from '@tensorpass/aic
 import type { PreparedAttachment } from '@tensorpass/aiconnect/attachments';
 import { withInterruptedResults } from './interruptedCalls.ts';
 import { withKeptCallIdsUnique } from './keptCallIds.ts';
+import { withLostOutcomes } from './toolOutcome.ts';
 import { withoutAttachments } from './transcriptBudget.ts';
 import type { ChatTurn } from './useAiChat.ts';
 
@@ -269,8 +270,8 @@ export function readConversation(key: string, storage: Storage | null = tabStora
   const completed = exchanges.map(
     (exchange, index) => withInterruptedResults(exchange, leavesWaiting && index === last),
   );
-  return { turns, exchanges: completed, open, account, ...(signInId && { signInId }), ...(free === true && { free }),
-    ...(conversationId && { conversationId }) };
+  return { turns: turns.map(withLostOutcomes), exchanges: completed, open, account, ...(signInId && { signInId }),
+    ...(free === true && { free }), ...(conversationId && { conversationId }) };
 }
 
 // Who answers a page: the web account, or null for the wallet, the id of its sign in, null for the wallet and the free

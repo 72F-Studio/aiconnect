@@ -23,6 +23,7 @@ import { failureText } from './messages.ts';
 import type { FailureMessages, ModuleMessages } from './messages.ts';
 import { recordedGuard, recordedSession, RunRecord } from './runRecord.ts';
 import { withinRequestBudget } from './transcriptBudget.ts';
+import { withoutResult } from './toolOutcome.ts';
 import { lastTurnHooks } from './turnHooks.ts';
 import type { TurnHooks } from './turnHooks.ts';
 import type { AskedQuestion, ChatTurn, ToolActivity } from './useAiChat.ts';
@@ -94,7 +95,7 @@ function turnWrites({ setTurns, transcript, keep }: WriteTargets, live: () => bo
 function runWrites(signal: AbortSignal, targets: WriteTargets): RunWrites {
   const flagStopped = () => targets.setTurns((current) => updateLast(current, (turn) => ({
     // A card that waited has nothing left to answer, so it loses `decide`.
-    ...turn, stopped: true, tools: turn.tools.map((activity) => ({ ...activity, decide: undefined })),
+    ...turn, stopped: true, tools: turn.tools.map((activity) => ({ ...withoutResult(activity), decide: undefined })),
   })));
   if (signal.aborted) {
     flagStopped();

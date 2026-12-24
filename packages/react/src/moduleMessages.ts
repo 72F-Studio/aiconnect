@@ -34,6 +34,9 @@ export interface ModuleMessages extends LauncherMessages, ApprovalMessages {
   toolDone: string;
   toolFailed: string;
   toolStopped: string;
+  // A call whose answer never came: one the visitor approved, which may have acted, and any other.
+  toolUnconfirmed: string;
+  toolNoAnswer: string;
   connect: string;
   pendingText: string;
   retry: string;
@@ -98,6 +101,8 @@ const enModules: ModuleMessages = {
   toolDone: 'done',
   toolFailed: 'Failed',
   toolStopped: 'stopped',
+  toolUnconfirmed: 'May have gone through',
+  toolNoAnswer: 'No answer',
   connect: 'Connect your AI',
   pendingText: 'Your question is ready. Connect your AI to see the answer.',
   retry: 'Try again',
@@ -153,6 +158,8 @@ const frModules: ModuleMessages = {
   toolDone: 'terminé',
   toolFailed: 'Échec',
   toolStopped: 'arrêté',
+  toolUnconfirmed: 'Peut-être effectué',
+  toolNoAnswer: 'Pas de réponse',
   connect: 'Connecter votre IA',
   pendingText: 'Votre question est prête. Connectez votre IA pour voir la réponse.',
   retry: 'Réessayer',
@@ -209,6 +216,8 @@ const heModules: ModuleMessages = {
   toolDone: 'הסתיים',
   toolFailed: 'נכשל',
   toolStopped: 'נעצר',
+  toolUnconfirmed: 'ייתכן שבוצע',
+  toolNoAnswer: 'אין תשובה',
   connect: 'חיבור הבינה המלאכותית',
   pendingText: 'השאלה שלכם מוכנה. חברו את הבינה המלאכותית שלכם כדי לראות את התשובה.',
   retry: 'ניסיון נוסף',
@@ -264,6 +273,8 @@ const arModules: ModuleMessages = {
   toolDone: 'تم',
   toolFailed: 'فشل',
   toolStopped: 'متوقف',
+  toolUnconfirmed: 'ربما تم التنفيذ',
+  toolNoAnswer: 'لا يوجد رد',
   connect: 'اربط الذكاء الاصطناعي الخاص بك',
   pendingText: 'سؤالك جاهز. اربط الذكاء الاصطناعي الخاص بك لرؤية الإجابة.',
   retry: 'إعادة المحاولة',
@@ -319,6 +330,8 @@ const zhModules: ModuleMessages = {
   toolDone: '完成',
   toolFailed: '失败',
   toolStopped: '已停止',
+  toolUnconfirmed: '可能已完成',
+  toolNoAnswer: '没有回应',
   connect: '连接你的 AI',
   pendingText: '你的问题已准备好。连接你的 AI 即可查看回答。',
   retry: '重试',

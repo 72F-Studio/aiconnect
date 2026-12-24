@@ -7,19 +7,28 @@
 // approved says so on its line.
 
 import { isToolError } from '@tensorpass/aiconnect';
+import type { ModuleMessages } from '../../moduleMessages.ts';
 import type { ToolActivity as Activity } from '../../useAiChat.ts';
 import { useModuleCopy } from '../../ModuleCopyContext.ts';
 import { ApprovalCard } from './ApprovalCard.tsx';
 import type { ApprovalDetails } from './ApprovalCard.tsx';
 import { CheckIcon } from './icons.tsx';
 
-type ToolStatus = 'running' | 'stopped' | 'done' | 'failed';
+type ToolStatus = 'running' | 'stopped' | 'done' | 'failed' | 'unknown';
 
 const SUMMARY_LENGTH = 60;
 
-function statusOf({ result }: Activity, live: boolean): ToolStatus {
+// A call with an unknown outcome says so when the visitor approved it, or when its answer was lost. One the visitor
+// never saw a card for, such as a search, stays quiet when they stop it.
+function statusOf({ result, outcome, approval }: Activity, live: boolean): ToolStatus {
+  if (result === null && live) {
+    return 'running';
+  }
+  if (outcome === 'unknown' && (result !== null || approval?.status === 'approved')) {
+    return 'unknown';
+  }
   if (result === null) {
-    return live ? 'running' : 'stopped';
+    return 'stopped';
   }
   return isToolError(result) ? 'failed' : 'done';
 }
@@ -32,11 +41,25 @@ function argumentSummary(args: Record<string, unknown>): string {
   return summary.length > SUMMARY_LENGTH ? `${summary.slice(0, SUMMARY_LENGTH - 1)}…` : summary;
 }
 
-const STATUS_WORD = { running: 'toolRunning', stopped: 'toolStopped', done: 'toolDone' } as const;
+// The words of a row that did not end well, which everyone sees.
+function troubleText(status: ToolStatus, { approval }: Activity, messages: ModuleMessages): string | null {
+  if (status === 'failed') {
+    return messages.toolFailed;
+  }
+  if (status !== 'unknown') {
+    return null;
+  }
+  return approval?.status === 'approved' ? messages.toolUnconfirmed : messages.toolNoAnswer;
+}
+
+const STATUS_WORD = {
+  running: 'toolRunning', stopped: 'toolStopped', done: 'toolDone', failed: 'toolFailed', unknown: 'toolUnconfirmed',
+} as const;
 
 function ToolRow({ activity, label, live }: { activity: Activity; label?: string; live: boolean }) {
   const { moduleMessages } = useModuleCopy();
   const status = statusOf(activity, live);
+  const trouble = troubleText(status, activity, moduleMessages);
   const summary = argumentSummary(activity.call.arguments);
   return (
     <li className="aic-tool" data-status={status}>
@@ -48,7 +71,7 @@ function ToolRow({ activity, label, live }: { activity: Activity; label?: string
       {activity.approval?.status === 'approved' ? (
         <span className="aic-tool-approved">{moduleMessages.approvalApproved}</span>
       ) : null}
-      {status === 'failed' ? <span className="aic-tool-failed">{moduleMessages.toolFailed}</span> : (
+      {trouble ? <span className={`aic-tool-${status}`}>{trouble}</span> : (
         <span className="aic-visually-hidden">{moduleMessages[STATUS_WORD[status]]}</span>
       )}
     </li>

@@ -32,6 +32,9 @@ export interface ToolApproval {
   result?: string;
 }
 
+// The statuses that settle a call without running it.
+const NOT_RUN = new Set<ApprovalStatus>(['declined', 'expired', 'blocked']);
+
 export type UpdateTurn = (change: (turn: ChatTurn) => ChatTurn) => void;
 
 // The turn with the call's activity changed, or added at the end of its tools when the turn has none for it yet. The
@@ -135,6 +138,7 @@ export function runApproval({ setting, memory, guard, updateTurn, allowAnyway, c
         ...activity,
         approval: { ...settledFrom(activity.approval), status, reason, title: tool.title, ...(ticket && { ticket }) },
         decide: undefined,
+        ...(NOT_RUN.has(status) && { outcome: 'notRun' }),
         allowAnyway: status === 'blocked' ? () => allowAnyway(call) : undefined,
       }), guard.toolVisible(call.name)));
     },

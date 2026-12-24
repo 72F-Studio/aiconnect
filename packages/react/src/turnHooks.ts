@@ -6,7 +6,8 @@ import { appendAnswer } from '@tensorpass/aiconnect';
 import type { ChatGuard, ConversationHooks } from '@tensorpass/aiconnect';
 import { withActivity } from './chatApproval.ts';
 import type { UpdateTurn } from './chatApproval.ts';
-import type { ChatTurn } from './useAiChat.ts';
+import { outcomeOfResult } from './toolOutcome.ts';
+import type { ChatTurn, ToolActivity } from './useAiChat.ts';
 
 // The hooks that write a run into the last turn, with what the run's own end takes back.
 export interface TurnHooks extends Required<Pick<ConversationHooks, 'onText' | 'onToolCall' | 'onToolResult'>> {
@@ -76,11 +77,14 @@ export function lastTurnHooks(updateTurn: UpdateTurn, guard: ChatGuard): TurnHoo
     },
     onToolCall: (call) => {
       callShown();
-      updateTurn((turn) => withActivity(turn, call, (activity) => ({ ...activity, call, result: null }),
-        guard.toolVisible(call.name)));
+      const started = (activity: ToolActivity): ToolActivity => (
+        { ...activity, call, result: null, outcome: 'running' });
+      updateTurn((turn) => withActivity(turn, call, started, guard.toolVisible(call.name)));
     },
     onToolResult: (call, result) => updateTurn((turn) => ({
-      ...turn, tools: turn.tools.map((activity) => (activity.call.id === call.id ? { ...activity, result } : activity)),
+      ...turn,
+      tools: turn.tools.map((activity) => (
+        activity.call.id === call.id ? { ...activity, result, outcome: outcomeOfResult(result) } : activity)),
     })),
     takeBackText: () => {
       const taken = unsettled;

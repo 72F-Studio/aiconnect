@@ -32,6 +32,7 @@ export type {
 export { Lightbox } from './modules/parts/attachments/Lightbox.tsx';
 export type { LightboxImage, LightboxProps } from './modules/parts/attachments/Lightbox.tsx';
 export type { ChatTurn, ToolActivity } from './useAiChat.ts';
+export type { ToolOutcome } from './toolOutcome.ts';
 export type { ToolResultsContext } from './modules/types.ts';
 export type { ModuleMessages } from './moduleMessages.ts';
 export type { Locale } from './pickerMessages.ts';

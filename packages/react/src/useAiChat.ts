@@ -37,6 +37,7 @@ import { useCosignWatch } from './cosignWatch.ts';
 import { waitingCalls } from './interruptedCalls.ts';
 import { signInEnded } from './savedConversation.ts';
 import type { AnswerFailure, ChatApproval, RunningAnswer, SendContext } from './chatRun.ts';
+import type { ToolOutcome } from './toolOutcome.ts';
 import { useConversationKey, useKeptConversation } from './useKeptConversation.ts';
 
 export type { AnswerFailure } from './chatRun.ts';
@@ -44,6 +45,8 @@ export type { AnswerFailure } from './chatRun.ts';
 export interface ToolActivity {
   call: ToolCall;
   result: string | null;
+  // What happened to the call, absent until it runs or is settled without running.
+  outcome?: ToolOutcome;
   // False for a tool the site keeps out of the `visibleTools` of its guards, whose activity the
   // interface does not show.
   visible?: boolean;
